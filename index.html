@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Свинка на Сапсане</title>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;font-family:sans-serif}
+body{margin:0;background:#12151c;color:#fff;display:flex;flex-direction:column;align-items:center;padding:8px}
+.app{width:100%;max-width:480px;display:flex;flex-direction:column;gap:8px}
+.top{display:flex;justify-content:space-between;align-items:center;background:#1c212c;padding:10px 14px;border-radius:12px}
+.coins{font-size:1.2rem;font-weight:800;color:#fbbf24}
+.hard{display:flex;align-items:center;gap:6px;font-size:.85rem;font-weight:700;color:#ef4444;background:rgba(239,68,68,.15);padding:6px 10px;border-radius:8px}
+.wrap{position:relative;width:100%;border-radius:14px;overflow:hidden;background:#93c5fd}
+canvas{display:block;width:100%;height:210px}
+.hud{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.7);padding:4px 8px;border-radius:6px;font-weight:700;font-size:.85rem}
+.alert{position:absolute;top:8px;right:8px;background:#ef4444;padding:4px 8px;border-radius:6px;font-weight:800;font-size:.8rem;display:none}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#1c212c;padding:8px;border-radius:12px;text-align:center}
+.lbl{font-size:.7rem;color:#9ca3af}
+.val{font-size:.88rem;font-weight:700;margin-top:2px}
+.box{display:flex;flex-direction:column;gap:6px;background:#1c212c;padding:10px;border-radius:12px}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+button{border:none;border-radius:8px;padding:10px 8px;font-weight:700;font-size:.82rem;cursor:pointer;color:#fff;background:#252c3a;flex:1;min-width:100px}
+button:disabled{opacity:.4}
+.b-hide{background:#f59e0b;color:#111;font-size:.95rem;padding:14px;width:100%}
+.b-hide.on{background:#10b981;color:#fff}
+.b-tr{background:#3b82f6}
+.b-pt{background:#8b5cf6}
+.b-gl.on{background:#10b981}
+.tabs{display:flex;gap:6px}
+.tab{background:#1c212c;color:#9ca3af;padding:9px;border-radius:10px;font-weight:700;text-align:center;flex:1;cursor:pointer;font-size:.85rem}
+.tab.active{background:#3b82f6;color:#fff}
+.list{display:flex;flex-direction:column;gap:6px}
+.item{display:flex;justify-content:space-between;align-items:center;background:#1c212c;padding:8px 12px;border-radius:10px;border:1px solid transparent}
+.item.eq{border-color:#10b981}
+.item h4{margin:0 0 2px 0;font-size:.88rem}
+.item p{margin:0;font-size:.72rem;color:#9ca3af}
+.ibtn{flex:0 0 auto;min-width:85px;padding:8px;font-size:.78rem}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#111827;border:1px solid #374151;padding:8px 14px;border-radius:10px;font-weight:700;font-size:.82rem;opacity:0;pointer-events:none;transition:.2s;z-index:99;text-align:center}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div class="coins">🪙 <span id="cVal">150</span></div>
+    <label class="hard"><input type="checkbox" id="hChk"> Хард-режим</label>
+  </div>
+  <div class="wrap">
+    <canvas id="cv" width="480" height="210"></canvas>
+    <div class="hud"><span id="sHud">0</span> км/ч • <span id="pHud">Разгон</span></div>
+    <div class="alert" id="alrt">🚨 ПРОВЕРЯЮЩИЙ! ПРЯЧЬСЯ!</div>
+  </div>
+  <div class="stats">
+    <div><div class="lbl">Поезд</div><div class="val" id="tSt">Обычный Сапсан</div></div>
+    <div><div class="lbl">Перегрузка</div><div class="val" id="gSt">0.00 g</div></div>
+    <div><div class="lbl">Статус</div><div class="val" id="pSt">Держится</div></div>
+  </div>
+  <div class="box">
+    <button class="b-hide" id="hideBtn">🙈 ЗАЖАТЬ ЧТОБЫ СПРЯТАТЬСЯ</button>
+    <div class="row">
+      <button class="b-tr" id="t1">Прыжок (+15)</button>
+      <button class="b-tr" id="t2">Сальто (+40)</button>
+      <button class="b-tr" id="t3">2х Сальто (+120)</button>
+      <button class="b-tr" id="t4">3х Винт (+280)</button>
+    </div>
+    <div class="row">
+      <button class="b-pt" id="pantoBtn">⚡ Шатать пантограф</button>
+      <button class="b-gl" id="glBtn">🕶️ Очки: ВЫКЛ</button>
+    </div>
+  </div>
+  <div class="tabs">
+    <div class="tab active" data-t="tr">🚄 Поезда</div>
+    <div class="tab" data-t="gl">🧤 Перчатки</div>
+    <div class="tab" data-t="gr">🪢 Снаряжение</div>
+  </div>
+  <div class="list" id="shop"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const TR = [
+  {id:'fr',n:'Товарный поезд',max:110,acc:12,m:0.6,pr:0,b:'#4b5563',s:'#f59e0b'},
+  {id:'sp',n:'Обычный Сапсан',max:250,acc:14,m:0.75,pr:300,b:'#f3f4f6',s:'#dc2626'},
+  {id:'mg',n:'Экспресс Маглев',max:420,acc:35,m:1.8,pr:2500,b:'#e0f2fe',s:'#0284c7'},
+  {id:'gd',n:'Золотой Сапсан',max:550,acc:48,m:3.0,pr:7500,b:'#fde047',s:'#b45309'},
+  {id:'cb',n:'Киберпанк-Экспресс',max:720,acc:65,m:4.5,pr:18000,b:'#1e1b4b',s:'#ec4899'},
+  {id:'qm',n:'Квантовый Локомотив',max:980,acc:90,m:7.0,pr:45000,b:'#064e3b',s:'#34d399'}
+];
+const GL = [
+  {id:'no',n:'Без перчаток',c:'#f9a8d4',r2:0.80,gr:0.00,sf:false,pr:0},
+  {id:'rb',n:'Резиновые (0% тока)',c:'#fde047',r2:0.75,gr:0.05,sf:true,pr:800},
+  {id:'gn',n:'Зелёные перчатки',c:'#22c55e',r2:0.70,gr:0.15,sf:false,pr:1200},
+  {id:'rd',n:'Красные перчатки',c:'#ef4444',r2:0.60,gr:0.25,sf:false,pr:3000},
+  {id:'gd',n:'Золотые перчатки',c:'#eab308',r2:0.30,gr:0.45,sf:false,pr:8000},
+  {id:'ne',n:'Неоновые хваты',c:'#06b6d4',r2:0.22,gr:0.55,sf:false,pr:16000},
+  {id:'dm',n:'Алмазные перчатки',c:'#93c5fd',r2:0.15,gr:0.68,sf:false,pr:32000},
+  {id:'cs',n:'Космические магниты',c:'#a855f7',r2:0.06,gr:0.85,sf:true,pr:70000}
+];
+
+let st = {coins:150,trs:['fr','sp'],eqT:'sp',gls:['no'],eqG:'no',rope:false,glass:false,hard:false,tab:'tr',spd:0,ph:'accel',pTm:0,bg:0,pl:0,fall:false,fx:0,fy:0,fr:0,hide:false,tr:null,pSh:0,shTm:0,insX:520,insOk:false,cTick:0};
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const gT = () => TR.find(x => x.id === st.eqT);
+const gG = () => GL.find(x => x.id === st.eqG);
+
+function msg(txt) {
+  const el = document.getElementById('toast');
+  el.textContent = txt;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+document.getElementById('hChk').onchange = e => {
+  st.hard = e.target.checked;
+  msg(st.hard ? '💀 Хард-режим ВКЛ! Слёт сбросит ВСЁ!' : 'Хард-режим выключен');
+};
+
+const hb = document.getElementById('hideBtn');
+const onH = e => { e.preventDefault(); if (!st.fall && !st.tr) { st.hide = true; hb.classList.add('on'); } };
+const offH = e => { e.preventDefault(); st.hide = false; hb.classList.remove('on'); };
+hb.onmousedown = hb.ontouchstart = onH;
+window.onmouseup = window.ontouchend = offH;
+
+document.getElementById('glBtn').onclick = function() {
+  st.glass = !st.glass;
+  this.textContent = st.glass ? '🕶️ Очки: ВКЛ' : '🕶️ Очки: ВЫКЛ';
+  this.classList.toggle('on', st.glass);
+};
+
+function fall(why) {
+  if (st.fall) return;
+  st.fall = true; st.fx = 220; st.fy = 102; st.fr = 0; st.tr = null; st.hide = false;
+  if (st.hard) {
+    st.coins = 150; st.trs = ['fr','sp']; st.eqT = 'sp'; st.gls = ['no']; st.eqG = 'no'; st.rope = false;
+    msg('💀 ХАРД-СЛЁТ (' + why + ')! Весь прогресс сброшен!');
+  } else {
+    st.coins = 150;
+    msg('💨 Свинка слетела (' + why + ')! Баланс стал 150 🪙');
+  }
+  drawShop();
+  setTimeout(() => { st.fall = false; st.shTm = 0; }, 2200);
+}
+
+function trick(tp, baseR, rew, dur) {
+  if (st.fall || st.tr || st.hide) return;
+  if (st.spd < 30) { msg('Слишком низкая скорость!'); return; }
+  const g = gG(), t = gT();
+  let risk = baseR;
+  if (tp === 'jump') risk = Math.max(0.05, 0.25 - Math.imul(g.gr * 100, 3) / 1000);
+  if (tp === 'flip') risk = Math.max(0.08, 0.45 - Math.imul(g.gr * 100, 4) / 1000);
+  if (tp === 'double') risk = g.r2;
+  if (tp === 'triple') risk = Math.min(0.92, g.r2 + 0.12);
+  st.tr = { tp, tm: 0, dur, fail: Math.random() < risk, rew: Math.round(rew * t.m) };
+}
+
+document.getElementById('t1').onclick = () => trick('jump', 0.25, 15, 0.65);
+document.getElementById('t2').onclick = () => trick('flip', 0.45, 40, 0.85);
+document.getElementById('t3').onclick = () => trick('double', 0.8, 120, 1.1);
+document.getElementById('t4').onclick = () => trick('triple', 0.9, 280, 1.35);
+
+document.getElementById('pantoBtn').onclick = () => {
+  if (!st.rope) { msg('Купи верёвку за 1500 🪙 в Снаряжении!'); return; }
+  if (st.fall || st.pSh > 0) return;
+  const g = gG(), t = gT();
+  st.pSh = 1.0;
+  if (!g.sf && Math.random() < 0.5) {
+    st.shTm = 0.6;
+    setTimeout(() => fall('удар током от пантографа'), 350);
+  } else {
+    const gain = Math.max(8, Math.round(18 * t.m));
+    st.coins += gain;
+    msg('⚡ Пантограф расшатан! +' + gain + ' 🪙');
+    drawShop();
+  }
+};
+
+document.querySelectorAll('.tab').forEach(el => {
+  el.onclick = () => {
+    st.tab = el.dataset.t;
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    el.classList.add('active');
+    drawShop();
+  };
+});
+
+window.buy = function(cat, id) {
+  if (cat === 't') {
+    const it = TR.find(x => x.id === id);
+    if (st.trs.includes(id)) st.eqT = id;
+    else if (st.coins >= it.pr) { st.coins -= it.pr; st.trs.push(id); st.eqT = id; msg('Куплен: ' + it.n); }
+  } else if (cat === 'g') {
+    const it = GL.find(x => x.id === id);
+    if (st.gls.includes(id)) st.eqG = id;
+    else if (st.coins >= it.pr) { st.coins -= it.pr; st.gls.push(id); st.eqG = id; msg('Куплены: ' + it.n); }
+  } else if (cat === 'r' && !st.rope && st.coins >= 1500) {
+    st.coins -= 1500; st.rope = true; msg('Куплена верёвка!');
+  }
+  drawShop();
+};
+
+function drawShop() {
+  const box = document.getElementById('shop');
+  box.innerHTML = '';
+  const list = st.tab === 'tr' ? TR : st.tab === 'gl' ? GL : [{id:'r',n:'🪢 Верёвка для пантографа',pr:1500}];
+  list.forEach(item => {
+    const isT = st.tab === 'tr', isG = st.tab === 'gl';
+    const own = isT ? st.trs.includes(item.id) : isG ? st.gls.includes(item.id) : st.rope;
+if (st.ph === 'station' || st.ph === 'brake') {
+ctx.fillStyle = '#cbd5e1'; ctx.fillRect(0, 158, 480, 22);
+ctx.fillStyle = '#facc15'; ctx.fillRect(0, 158, 480, 4);
+}
+ctx.fillStyle = '#334155'; ctx.fillRect(0, 172, 480, 38);
+ctx.fillStyle = '#94a3b8'; ctx.fillRect(0, 170, 480, 4);
+ctx.fillStyle = tr.b;
+ctx.beginPath();
+ctx.moveTo(20, 110); ctx.lineTo(340, 110); ctx.quadraticCurveTo(380, 116, 380, 166);
+ctx.lineTo(20, 166); ctx.closePath(); ctx.fill();
+ctx.fillStyle = tr.s; ctx.fillRect(20, 140, 355, 8);
+ctx.fillStyle = '#1e293b';
+for (let wx = 40; wx < 300; wx += 44) ctx.fillRect(wx, 120, 28, 12);
+ctx.beginPath(); ctx.moveTo(335, 118); ctx.lineTo(368, 134); ctx.lineTo(335, 136); ctx.fill();
+const sx = st.pSh > 0 ? Math.sin(performance.now() * 0.06) * 8 : 0;
+ctx.strokeStyle = '#334155'; ctx.lineWidth = 3;
+ctx.beginPath(); ctx.moveTo(100, 110); ctx.lineTo(85 + sx, 80); ctx.lineTo(115 + sx, 47); ctx.stroke();
+ctx.beginPath(); ctx.moveTo(102 + sx, 47); ctx.lineTo(128 + sx, 47); ctx.stroke();
+if (st.rope && !st.fall) {
+ctx.strokeStyle = '#d97706'; ctx.lineWidth = 2;
+ctx.beginPath(); ctx.moveTo(100, 80); ctx.quadraticCurveTo(160, 104, 210, 102); ctx.stroke();
+}
+const gl = gG();
+ctx.save();
+let px = 220, py = 100, rot = 0, sy = 1;
+if (st.fall) { px = st.fx; py = st.fy; rot = st.fr; }
+else if (st.hide) { py = 107; sy = 0.45; }
+else if (st.tr) {
+const p = st.tr.tm / st.tr.dur;
+py = 100 - Math.sin(p * Math.PI) * 50;
+if (st.tr.tp === 'flip') rot = -p * Math.PI * 2;
+if (st.tr.tp === 'double') rot = -p * Math.PI * 4;
+if (st.tr.tp === 'triple') rot = -p * Math.PI * 6;
+}
+ctx.translate(px, py); ctx.rotate(rot); ctx.scale(1, sy);
+ctx.fillStyle = '#f472b6'; ctx.beginPath(); ctx.ellipse(0, 0, 20, 11, 0, 0, Math.PI * 2); ctx.fill();
+ctx.beginPath(); ctx.arc(18, -2, 10, 0, Math.PI * 2); ctx.fill();
+ctx.fillStyle = '#f9a8d4'; ctx.beginPath(); ctx.ellipse(28, 0, 5, 6, 0, 0, Math.PI * 2); ctx.fill();
+const ef = Math.min(15, st.spd * 0.04);
+ctx.fillStyle = '#ec4899'; ctx.beginPath(); ctx.ellipse(12 - ef * 0.4, -10, 7, 4, -0.3, 0, Math.PI * 2); ctx.fill();
+if (st.glass) {
+ctx.fillStyle = '#111827'; ctx.fillRect(17, -7, 9, 5);
+ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 1.5; ctx.strokeRect(17, -7, 9, 5);
+} else {
+ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(21, -5, 2, 0, Math.PI * 2); ctx.fill();
+}
+ctx.fillStyle = gl.c;
+ctx.beginPath(); ctx.arc(-9, 9, 5, 0, Math.PI * 2); ctx.fill();
+ctx.beginPath(); ctx.arc(12, 9, 5, 0, Math.PI * 2); ctx.fill();
+ctx.restore();
+if (st.ph === 'station') {
+ctx.fillStyle = '#1d4ed8'; ctx.fillRect(st.insX, 126, 18, 32);
+ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(st.insX + 9, 118, 8, 0, Math.PI * 2); ctx.fill();
+ctx.fillStyle = '#1e3a8a'; ctx.fillRect(st.insX + 1, 109, 16, 5);
+}
+if (st.shTm > 0) {
+ctx.fillStyle = 'rgba(250, 204, 21, 0.35)'; ctx.fillRect(0, 0, 480, 210);
+}
+}
+drawShop();
+requestAnimationFrame(loop);
